@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { api, ApiError } from "@/lib/admin-client";
+import { PasswordInput } from "./PasswordInput";
 
 export function AccessTab({ user, onChanged, onSignedOut }: { user: string; onChanged: () => void; onSignedOut: () => void }) {
   const [cur, setCur] = useState("");
@@ -35,10 +36,10 @@ export function AccessTab({ user, onChanged, onSignedOut }: { user: string; onCh
       {msg && <p className={msg.ok ? "adm-ok" : "adm-err"} role="status">{msg.text}</p>}
       <form className="adm-card" onSubmit={submit}>
         <h2>Usuário e senha</h2>
-        <label className="adm-f"><span>Senha atual</span><input type="password" autoComplete="current-password" value={cur} onChange={(e) => setCur(e.target.value)} required /></label>
+        <label className="adm-f"><span>Senha atual</span><PasswordInput autoComplete="current-password" value={cur} onChange={setCur} required /></label>
         <label className="adm-f"><span>Usuário</span><input autoComplete="username" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} required /></label>
-        <label className="adm-f"><span>Nova senha (mínimo 8 caracteres)</span><input type="password" autoComplete="new-password" value={pw} maxLength={100} onChange={(e) => setPw(e.target.value)} required /></label>
-        <label className="adm-f"><span>Repita a nova senha</span><input type="password" autoComplete="new-password" value={pw2} maxLength={100} onChange={(e) => setPw2(e.target.value)} required /></label>
+        <label className="adm-f"><span>Nova senha (mínimo 8 caracteres)</span><PasswordInput autoComplete="new-password" value={pw} maxLength={100} onChange={setPw} required /></label>
+        <label className="adm-f"><span>Repita a nova senha</span><PasswordInput autoComplete="new-password" value={pw2} maxLength={100} onChange={setPw2} required /></label>
         <button className="btn btn-primary btn-md" disabled={busy || !cur || !name || pw.length < 8 || !pw2}>{busy ? "Salvando…" : "Salvar novo login"}</button>
       </form>
     </div>

@@ -1,4 +1,5 @@
-import { get, put } from "@vercel/blob";
+import { put } from "@vercel/blob";
+import { readFresh } from "@/lib/server/blobread";
 import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { promises as fs } from "node:fs";
 import path from "node:path";
@@ -21,8 +22,13 @@ async function read(): Promise<Override | null> {
   if (cache && Date.now() - cache.at < 10_000) return cache.value;
   let raw = "";
   if (hasBlob()) {
-    const r = await get(KEY, { access: "public", useCache: false });
-    if (r && r.statusCode === 200) raw = await new Response(r.stream).text();
+    try {
+      raw = (await readFresh(KEY))?.text ?? "";
+    } catch (e) {
+      // storage unreachable (e.g. plan limit): do not lock the owner out, the ADMIN_USER / ADMIN_PASSWORD variables still work
+      console.error("[login] nao foi possivel ler o login salvo:", e instanceof Error ? e.message : e);
+      raw = "";
+    }
   } else {
     try {
       raw = await fs.readFile(LOCAL, "utf8");

@@ -717,3 +717,8 @@ input[type=date],input[type=time]{color-scheme:dark}
 .stot.st-cancelado{border-top-color:#d9483b}.stot.st-cancelado small,.stot.st-cancelado b{color:#f08a7f}
 .stot.on{box-shadow:0 0 0 2px rgba(242,194,74,.55)}
 @media (max-width:560px){.status-totals{grid-template-columns:1fr}.stot b{font-size:20px}}
+
+.pw-wrap{position:relative;display:block}
+.pw-wrap input{width:100%;padding-right:46px}
+.pw-eye{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:38px;height:38px;display:grid;place-items:center;border:0;background:none;color:var(--text-muted);cursor:pointer;border-radius:8px}
+.pw-eye:hover,.pw-eye[aria-pressed=true]{color:var(--sds-gold-400)}

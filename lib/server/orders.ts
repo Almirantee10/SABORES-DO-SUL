@@ -1,4 +1,5 @@
 import { list as listBlobs, put } from "@vercel/blob";
+import { readFresh } from "@/lib/server/blobread";
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import { promises as fs } from "node:fs";
 import path from "node:path";
@@ -36,7 +37,23 @@ const local = (k: string) => path.join(process.cwd(), ".data", `orders-${k}.dat`
 const monthOf = (ms = Date.now()) => new Date(ms - 3 * 3600_000).toISOString().slice(0, 7);
 
 /** A missing month is empty. Anything else that goes wrong throws, so a wrong key can never overwrite saved orders. */
-async function readMonth(k: string): Promise<{ orders: Order[]; etag?: string }> {
+/*
+ * Costs on the free Blob plan: a `list` or a `put` is an "advanced operation" (a few thousand a month), a plain read is cheap.
+ * So only a write looks up the current ETag with `list`; every screen that just shows orders reads the file directly
+ * and keeps the answer in memory for a short while (the current month for 20 s, older months for 10 min).
+ */
+const monthCache = new Map<string, { at: number; orders: Order[] }>();
+const cacheTtl = (k: string) => (k === monthOf() ? 20_000 : 600_000);
+
+async function readMonth(k: string, forWrite = false): Promise<{ orders: Order[]; etag?: string }> {
+  if (hasBlob() && !forWrite) {
+    const hit = monthCache.get(k);
+    if (hit && Date.now() - hit.at < cacheTtl(k)) return { orders: hit.orders };
+    const f = await readFresh(`orders/${k}.dat`);
+    const orders = f ? (JSON.parse(unseal(f.text)) as Order[]).map(fixLegacy) : [];
+    monthCache.set(k, { at: Date.now(), orders });
+    return { orders };
+  }
   if (hasBlob()) {
     // `useCache: false` only works for private stores: a public read can come from the CDN with an old ETag (and old orders),
     // which made every write fail with "ETag mismatch". The list call goes to the storage API, so its ETag is current;
@@ -72,11 +89,13 @@ async function writeMonth(k: string, orders: Order[], etag?: string) {
 /** Read, change, write; if someone else wrote in between, try again. */
 async function mutate(k: string, fn: (list: Order[]) => Order[] | null) {
   for (let i = 0; ; i++) {
-    const { orders, etag } = await readMonth(k);
+    const { orders, etag } = await readMonth(k, true);
     const next = fn(orders);
     if (!next) return;
     try {
-      return await writeMonth(k, next, etag);
+      await writeMonth(k, next, etag);
+      monthCache.delete(k);
+      return;
     } catch (e) {
       if (i >= 4) throw e;
       await new Promise((r) => setTimeout(r, 150 * (i + 1) + Math.random() * 150));

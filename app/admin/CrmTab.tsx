@@ -56,7 +56,7 @@ export function CrmTab({ view, onSignedOut }: { view: CrmView; onSignedOut: () =
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- loads the orders when the screen opens
     void load();
-    const t = setInterval(() => { if (document.visibilityState === "visible") void load(); }, 60_000);
+    const t = setInterval(() => { if (document.visibilityState === "visible") void load(); }, 120_000);
     return () => clearInterval(t);
   }, [load]);
 

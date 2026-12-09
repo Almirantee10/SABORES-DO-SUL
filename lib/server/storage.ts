@@ -1,4 +1,5 @@
-import { get, put } from "@vercel/blob";
+import { put } from "@vercel/blob";
+import { readFresh } from "@/lib/server/blobread";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { randomBytes } from "node:crypto";
@@ -8,12 +9,17 @@ const KEY = "store.json";
 const hasBlob = () => !!process.env.BLOB_READ_WRITE_TOKEN;
 const LOCAL = path.join(process.cwd(), ".data", "store.json");
 
+/* the menu is read by every customer screen: keep the answer for a few seconds so storage is not asked on every request */
+let cached: { at: number; data: StoreData } | null = null;
+
 /** Reads the saved menu; before anything is saved it falls back to the menu shipped with the site. */
 export async function readStore(): Promise<StoreData> {
   if (hasBlob()) {
-    const res = await get(KEY, { access: "public", useCache: false });
-    if (!res || res.statusCode !== 200) return defaultStore();
-    return withDescUpdates((await new Response(res.stream).json()) as StoreData);
+    if (cached && Date.now() - cached.at < 10_000) return cached.data;
+    const f = await readFresh(KEY);
+    const data = f ? withDescUpdates(JSON.parse(f.text) as StoreData) : defaultStore();
+    cached = { at: Date.now(), data };
+    return data;
   }
   try {
     return withDescUpdates(JSON.parse(await fs.readFile(LOCAL, "utf8")) as StoreData);
@@ -26,6 +32,7 @@ export async function writeStore(data: StoreData): Promise<void> {
   const body = JSON.stringify(data);
   if (hasBlob()) {
     await put(KEY, body, { access: "public", contentType: "application/json", allowOverwrite: true, addRandomSuffix: false, cacheControlMaxAge: 60 });
+    cached = { at: Date.now(), data };
     return;
   }
   if (process.env.NODE_ENV === "production") throw new Error("armazenamento não configurado");

@@ -5,6 +5,7 @@ import { BarChart3, ClipboardList, FileText, KeyRound, LayoutDashboard, LayoutLi
 import { api, ApiError } from "@/lib/admin-client";
 import { useCatalog } from "@/components/Catalog";
 import { AccessTab } from "./AccessTab";
+import { PasswordInput } from "./PasswordInput";
 import { AdicionaisTab } from "./AdicionaisTab";
 import { CatsTab } from "./CatsTab";
 import { CrmTab, type CrmView } from "./CrmTab";
@@ -74,7 +75,7 @@ function Login({ onDone }: { onDone: () => void }) {
         <h1>Área restrita</h1>
         <p className="adm-note">Entre para gerenciar a loja.</p>
         <label className="adm-f"><span>Usuário</span><input autoComplete="username" value={user} onChange={(e) => setUser(e.target.value)} required /></label>
-        <label className="adm-f"><span>Senha</span><input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required /></label>
+        <label className="adm-f"><span>Senha</span><PasswordInput autoComplete="current-password" value={password} onChange={setPassword} required /></label>
         {err && <p className="adm-err" role="alert">{err}</p>}
         <button className="btn btn-primary btn-lg btn-full" disabled={busy || !user || !password}>{busy ? "Entrando…" : "Entrar"}</button>
       </form>
@@ -105,7 +106,7 @@ function Shell({ user, onSignedOut }: { user: string; onSignedOut: () => void })
   const [novos, setNovos] = useState(0);
   const [togglingShop, setTogglingShop] = useState(false);
 
-  // shop switch + number of new orders for the badge (checked again every 30 s)
+  // shop switch + number of new orders for the badge (checked again every 2 min)
   useEffect(() => {
     let live = true;
     const tick = async () => {
@@ -122,7 +123,7 @@ function Shell({ user, onSignedOut }: { user: string; onSignedOut: () => void })
       } catch {}
     })();
     void tick();
-    const t = setInterval(tick, 30_000);
+    const t = setInterval(tick, 120_000);
     return () => { live = false; clearInterval(t); };
   }, []);
 
