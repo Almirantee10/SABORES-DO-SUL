@@ -83,14 +83,39 @@ const DESC_UPDATES: Record<string, { from: string; to: string }> = Object.fromEn
   CATALOG.filter((p) => p.descWas).map((p) => [p.id, { from: p.descWas as string, to: p.desc }]),
 );
 
-/** Fills in what a menu saved by an older version of the site does not have yet. */
-export const withDescUpdates = (d: StoreData): StoreData => ({
+/**
+ * Price table of 27/12/2026. A menu saved in the admin panel before that moment still holds the old prices,
+ * so they are swapped here: only where the old price is still there. Anything saved afterwards is left alone.
+ */
+const PRICES_AT = 1798413739599;
+const PRICE_UPDATES: Record<string, Record<string, [from: number, to: number]>> = {
+  fritos: { cento: [70, 80], meio: [35, 40] },
+  palitinhos: { cento: [75, 85], meio: [40, 45] },
+  pastel: { cento: [90, 100] },
+  assados: { cento: [110, 120] },
+  "mini-hamburguer": { "": [5.5, 6.5] },
+  "mini-baguete": { "": [2.9, 3.5] },
+  "mini-sanduiche": { "": [2.75, 3.5] },
+  torta: { "": [60, 65] },
+  "pq-assado": { porcao: [23, 25] },
+};
+const newPrices = (p: Product): Product => {
+  const u = PRICE_UPDATES[p.id];
+  if (!u) return p;
+  const swap = (price: number, size: string) => (u[size] && u[size][0] === price ? u[size][1] : price);
+  if (p.sizes) return { ...p, sizes: p.sizes.map((s) => ({ ...s, price: swap(s.price, s.id) })) };
+  return p.price === undefined ? p : { ...p, price: swap(p.price, "") };
+};
+
+/** Fills in what a menu saved by an older version of the site does not have yet. */export const withDescUpdates = (d: StoreData): StoreData => ({
   ...d,
   promos: Array.isArray(d.promos) ? d.promos : [],
   cats: Array.isArray(d.cats) && d.cats.length ? d.cats : defaultCats(),
   extras: Array.isArray(d.extras) ? d.extras : [],
   settings: { ...defaultSettings(), ...(d.settings ?? {}) },
-  products: d.products.map((p) => (DESC_UPDATES[p.id]?.from === p.desc ? { ...p, desc: DESC_UPDATES[p.id].to } : p)),
+  products: d.products
+    .map((p) => (DESC_UPDATES[p.id]?.from === p.desc ? { ...p, desc: DESC_UPDATES[p.id].to } : p))
+    .map((p) => (d.updatedAt < PRICES_AT ? newPrices(p) : p)),
 });
 
 export const defaultStore = (): StoreData => ({

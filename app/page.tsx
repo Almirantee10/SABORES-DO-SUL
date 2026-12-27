@@ -13,9 +13,9 @@ import { XmasTouch } from "@/components/XmasTouch";
 import { SettingText } from "@/components/SettingText";
 
 const options = [
-  { title: "Fritos", desc: "Coxinha, quibe, bolinhas e mais. Bem sequinhos e dourados.", from: "Cento a partir de", price: 70, unit: "", img: photo("bolinhas"), href: "/cardapio#fritos" },
-  { title: "Assados", desc: "Esfirras, minipizzas, enroladinho e mini hambúrguer assado.", from: "Cento a partir de", price: 110, unit: "", img: photo("esfirra"), href: "/cardapio#assados" },
-  { title: "Buffet", desc: "Minis gourmet para festas, reuniões e coffee break.", from: "A partir de", price: 2.75, unit: "unidade", img: img("mini-hamburguer"), href: "/cardapio#buffet" },
+  { title: "Fritos", desc: "Coxinha, quibe, bolinhas e mais. Bem sequinhos e dourados.", from: "Cento a partir de", price: 80, unit: "", img: photo("bolinhas"), href: "/cardapio#fritos" },
+  { title: "Assados", desc: "Esfirras, minipizzas, enroladinho e mini hambúrguer assado.", from: "Cento a partir de", price: 120, unit: "", img: photo("esfirra"), href: "/cardapio#assados" },
+  { title: "Buffet", desc: "Minis gourmet para festas, reuniões e coffee break.", from: "A partir de", price: 3.5, unit: "unidade", img: img("mini-hamburguer"), href: "/cardapio#buffet" },
 ];
 
 const pillars = [

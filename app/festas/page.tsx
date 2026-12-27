@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useState } from "react";
 import { RATIO, fmt, img, photo, priceOf } from "@/lib/data";
@@ -28,7 +28,7 @@ export default function Festas() {
   const centos = Math.floor(total / 100);
   const meio = total % 100 ? 1 : 0;
   const fritos = byId["fritos"]?.sizes;
-  const price = centos * promoPrice(fritos?.[0]?.price ?? 70, promoPct("fritos")) + meio * promoPrice(fritos?.[1]?.price ?? 35, promoPct("fritos"));
+  const price = centos * promoPrice(fritos?.[0]?.price ?? 80, promoPct("fritos")) + meio * promoPrice(fritos?.[1]?.price ?? 40, promoPct("fritos"));
   const text = [centos ? centos + (centos > 1 ? " centos" : " cento") : "", meio ? "meio cento" : ""].filter(Boolean).join(" + ");
   const buffet = products.filter((p) => p.cat === "buffet");
 
