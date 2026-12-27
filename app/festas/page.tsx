@@ -35,7 +35,7 @@ export default function Festas() {
   return (
     <>
       <section className="hero" style={{ minHeight: 520 }}>
-        <ParallaxBg src={photo("esfirra")} overlay="linear-gradient(180deg,rgba(20,12,8,.35),rgba(20,12,8,.75) 60%,#140C08)" />
+        <ParallaxBg src={photo("esfirra")} overlay="linear-gradient(180deg,rgba(255,255,255,.8) 0%,rgba(255,255,255,.88) 55%,#fff 100%)" />
         <Embers count={12} />
         <div className="hero-in" style={{ paddingTop: 120, paddingBottom: 64 }}>
           <HeroIntro label="Festas · Reuniões · Empresas" />

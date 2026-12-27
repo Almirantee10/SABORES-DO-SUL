@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   description: "Salgados fritos e assados, buffet de minis e bolos caseiros sob encomenda em Palmas-TO. Monte seu pedido e envie pelo WhatsApp.",
 };
 
-export const viewport: Viewport = { themeColor: "#140C08" };
+export const viewport: Viewport = { themeColor: "#FFFFFF" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

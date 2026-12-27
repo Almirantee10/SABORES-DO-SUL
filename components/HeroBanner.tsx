@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { photo } from "@/lib/data";
 import { ParallaxBg } from "@/components/Motion";
@@ -10,7 +10,7 @@ export function HeroBanner() {
   return (
     <ParallaxBg
       src={settings.banner || photo("hero-salgados")}
-      overlay="linear-gradient(180deg,rgba(21,13,12,.1) 0%,rgba(21,13,12,.58) 50%,rgba(21,13,12,.9) 100%)"
+      overlay="linear-gradient(180deg,rgba(255,255,255,.8) 0%,rgba(255,255,255,.88) 55%,#fff 100%)"
       amount={10}
       zoom={false}
       className={settings.banner ? undefined : "hero-bg-food"}

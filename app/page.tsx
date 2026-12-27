@@ -99,7 +99,7 @@ export default function Home() {
       <ContactBand />
 
       <section className="cta">
-        <ParallaxBg src={img("pao-de-queijo-assado")} overlay="linear-gradient(180deg,rgba(20,12,8,.82),rgba(20,12,8,.93))" amount={20} zoom={false} />
+        <ParallaxBg src={img("pao-de-queijo-assado")} overlay="linear-gradient(180deg,rgba(255,255,255,.86),rgba(255,255,255,.93))" amount={20} zoom={false} />
         <Reveal className="cta-in">
           <h2><SettingText k="ctaTitle" /></h2>
           <p><SettingText k="ctaText" /></p>
