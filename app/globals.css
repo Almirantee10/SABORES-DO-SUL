@@ -767,5 +767,6 @@ body:has(.adm) .header img,body:has(.adm) .footer img{filter:none}
 .adm-card h2.sub-state{color:#8fe0a0}
 .adm-card h2.sub-state.late{color:#f08a7f}
 
-.adm-trial{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px;padding:14px 16px;border-radius:12px;border:1px solid #e0b650;background:rgba(224,182,80,.14);color:#FBF6EE;line-height:1.45}
-.adm-trial b{color:#F3DC93}
+.adm-trial{display:flex;flex-direction:column;align-items:flex-start;gap:12px;margin:0 0 16px;padding:18px;border-radius:16px;border:1px solid #eac4c0;background:#f8e2e0;color:#6b1f1f;line-height:1.55}
+.adm-trial p{margin:0}
+.adm-trial .btn{background:#fff;color:#8f2f36;border:1px solid #9c4148;border-radius:10px;min-height:48px;padding:0 20px;font-weight:700}

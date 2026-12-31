@@ -111,8 +111,10 @@ function Shell({ user, onSignedOut }: { user: string; onSignedOut: () => void })
   const [blocked, setBlocked] = useState(false); // subscription overdue: only the Assinatura tab
   const shown = blocked ? "assinatura" : area;
   const [freeUntil, setFreeUntil] = useState(""); // filled while the shop has not subscribed: shows the reminder
+  const [price, setPrice] = useState(0);
   const onBilling = useCallback((d: Billing) => {
     setBlocked(d.blocked);
+    setPrice(d.plan.value);
     setFreeUntil(d.configured && !d.account.active ? d.plan.freeUntil : "");
   }, []);
   // whole days left, counted on the calendar in Palmas (UTC-3)
@@ -185,17 +187,6 @@ function Shell({ user, onSignedOut }: { user: string; onSignedOut: () => void })
         </div>
       </header>
 
-      {freeUntil && !blocked && (
-        <div className="adm-trial" role="status">
-          <span>
-            {daysLeft >= 0
-              ? <><b>O teste grátis acaba dia {fmtDate(freeUntil)}</b> ({daysLeft === 0 ? "é hoje" : daysLeft === 1 ? "falta 1 dia" : `faltam ${daysLeft} dias`}). Faça a assinatura para continuar usando o painel.</>
-              : <><b>O teste grátis acabou dia {fmtDate(freeUntil)}.</b> Faça a assinatura para o painel não ser bloqueado.</>}
-          </span>
-          {shown !== "assinatura" && <button className="btn btn-primary btn-sm" onClick={() => setArea("assinatura")}>Assinar agora</button>}
-        </div>
-      )}
-
       <nav className="adm-areas" aria-label="Áreas do painel">
         {AREAS.filter((a) => !blocked || a.id === "assinatura").map(({ id, label, Icon }) => (
           <button key={id} className={shown === id ? "on" : ""} aria-current={shown === id ? "page" : undefined} onClick={() => setArea(id)}>
@@ -204,6 +195,15 @@ function Shell({ user, onSignedOut }: { user: string; onSignedOut: () => void })
         ))}
       </nav>
 
+      {freeUntil && !blocked && shown !== "assinatura" && (
+        <div className="adm-trial" role="status">
+          <p>
+            {daysLeft >= 0 ? "Uso grátis até" : "O uso grátis acabou em"} {fmtDate(freeUntil)}. {daysLeft >= 0 ? "Depois, " : "Agora são "}R$ {price},00 por mês.
+            {" "}Assine para o painel não ser bloqueado.
+          </p>
+          <button className="btn btn-sm" onClick={() => setArea("assinatura")}>Ver assinatura</button>
+        </div>
+      )}
       {(shown === "dashboard" || shown === "pedidos" || shown === "clientes" || shown === "faturamento" || shown === "relatorios") && <CrmTab key={shown} view={shown as CrmView} onSignedOut={onSignedOut} />}
       {shown === "produtos" && <MenuTab onSignedOut={onSignedOut} />}
       {shown === "adicionais" && <AdicionaisTab onSignedOut={onSignedOut} />}
