@@ -61,8 +61,8 @@ export function AssinaturaTab({ onSignedOut, onBlocked }: { onSignedOut: () => v
   const sub = acc?.active ? acc : null;
   const pl = s?.plan;
   const price = pl ? `Grátis até ${fmtDate(pl.freeUntil)}. Depois, ${fmt(pl.value)} por mês durante ${pl.months} meses e ${fmt(pl.later)} por mês a partir daí.` : "";
-  const open = sub?.payments.filter((p) => p.status === "OVERDUE" || p.status === "PENDING").sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0];
-  const late = sub?.payments.some((p) => p.status === "OVERDUE");
+  const next = sub?.next;
+  const late = !!next?.late;
 
   const stop = async () => {
     if (!window.confirm(`Cancelar a assinatura? As cobranças em aberto são removidas e o painel continua liberado até ${fmtDate(acc!.validUntil)}. Depois disso ele é bloqueado.`)) return;
@@ -100,10 +100,11 @@ export function AssinaturaTab({ onSignedOut, onBlocked }: { onSignedOut: () => v
       {s?.configured && sub && (
         <>
           <section className="adm-card">
-            <h2>{late ? "Assinatura com pagamento atrasado" : open ? "Assinatura ativa, com cobrança em aberto" : "Assinatura em dia"}</h2>
-            <p className="adm-note">Próximo vencimento: <b>{open ? `${fmtDate(open.dueDate)} (${fmt(open.value)})` : "nenhuma fatura em aberto"}</b></p>
+            <h2 className={`sub-state${late ? " late" : ""}`}>{late ? "● Assinatura com pagamento atrasado" : "● Assinatura ativa"}</h2>
+            <p className="adm-note">Próximo vencimento: <b>{next ? `${fmtDate(next.dueDate)} (${fmt(next.value)})` : "nenhuma fatura em aberto"}</b></p>
             <p className="adm-note">Válido até: <b>{fmtDate(sub.validUntil)}</b></p>
-            {open?.url && <a className="btn btn-primary btn-md" href={open.url} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} /> <span>Pagar {fmt(open.value)} (vence {fmtDate(open.dueDate)})</span></a>}
+            {next?.url && <a className="btn btn-primary btn-md" href={next.url} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} /> <span>Pagar {fmt(next.value)} (vence {fmtDate(next.dueDate)})</span></a>}
+            {next && !next.url && <p className="adm-note">O botão de pagamento aparece aqui quando o Asaas emitir essa fatura, antes do vencimento.</p>}
             <div><button className="btn btn-ghost btn-sm" disabled={busy} onClick={load}><RefreshCw size={15} className={busy ? "spin" : ""} /> <span>Atualizar situação</span></button> <button className="btn btn-ghost btn-sm adm-del" disabled={busy} onClick={stop}>Cancelar assinatura</button></div>
           </section>
           <section className="adm-card">

@@ -11,7 +11,7 @@ const state = async () => {
 export async function GET() {
   await connection();
   if (!(await isAdmin())) return Response.json({ error: "Entre novamente." }, { status: 401 });
-  if (!asaasConfigured()) return Response.json({ configured: false, sandbox: false, plan: PLAN, account: { active: false, validUntil: PLAN.freeUntil, payments: [] }, blocked: false });
+  if (!asaasConfigured()) return Response.json({ configured: false, sandbox: false, plan: PLAN, account: { active: false, validUntil: PLAN.freeUntil, next: null, payments: [] }, blocked: false });
   try {
     return Response.json(await state(), { headers: { "Cache-Control": "no-store" } });
   } catch (e) {

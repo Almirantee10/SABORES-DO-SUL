@@ -38,7 +38,9 @@ type Pay = { id: string; status: string; value: number; dueDate: string; invoice
 
 export type Payment = { id: string; status: string; value: number; dueDate: string; url: string };
 /** active = a subscription is running; validUntil = the panel is paid for (or free) up to this day */
-export type Account = { active: boolean; validUntil: string; payments: Payment[] };
+export type Account = { active: boolean; validUntil: string; next: Next | null; payments: Payment[] };
+/** The next thing to pay; url is empty while Asaas has not issued that charge yet. */
+export type Next = { dueDate: string; value: number; url: string; late: boolean };
 
 const findCustomer = async () => (await call<List<Customer>>(`/customers?externalReference=${REF}`)).data.find((c) => !c.deleted);
 /* the two phases are two subscriptions (the first one ends by itself after PLAN.months charges) */
@@ -54,13 +56,28 @@ const validUntil = (pays: Pay[]) => pays.filter((p) => PAID.includes(p.status)).
 /** The shop's subscription and charges. Paid charges stay after a cancellation. */
 export async function getAccount(): Promise<Account> {
   const customer = await findCustomer();
-  if (!customer) return { active: false, validUntil: PLAN.freeUntil, payments: [] };
+  if (!customer) return { active: false, validUntil: PLAN.freeUntil, next: null, payments: [] };
   const [subs, pays] = await Promise.all([findSubs(customer.id), customerPayments(customer.id)]);
+  const until = validUntil(pays);
+  const link = (p: Pay) => (p.invoiceUrl?.startsWith("https://") ? p.invoiceUrl : "");
+  const paidCount = pays.filter((p) => PAID.includes(p.status)).length;
+  const open = pays.filter((p) => p.status === "OVERDUE" || p.status === "PENDING").sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0];
+  // after a payment the next charge is one month later, even before Asaas issues it (the R$ 120 one exists in advance and must not jump the queue)
+  const expected = paidCount && until > PLAN.freeUntil ? until : "";
+  const next: Next | null = !subs.length
+    ? null
+    : open && (!expected || open.dueDate <= expected)
+      ? { dueDate: open.dueDate, value: open.value, url: link(open), late: open.status === "OVERDUE" }
+      : expected
+        ? { dueDate: expected, value: pays.filter((p) => PAID.includes(p.status) && p.value === PLAN.value).length < PLAN.months ? PLAN.value : PLAN.later, url: "", late: false }
+        : null;
   const payments = pays
+    // future charges beyond the next one are not shown
+    .filter((p) => PAID.includes(p.status) || p.status !== "PENDING" || (next !== null && p.dueDate <= next.dueDate))
     .sort((a, b) => b.dueDate.localeCompare(a.dueDate))
     .slice(0, 14)
-    .map((p) => ({ id: p.id, status: p.status, value: p.value, dueDate: p.dueDate, url: p.invoiceUrl?.startsWith("https://") ? p.invoiceUrl : "" }));
-  return { active: subs.length > 0, validUntil: validUntil(pays), payments };
+    .map((p) => ({ id: p.id, status: p.status, value: p.value, dueDate: p.dueDate, url: link(p) }));
+  return { active: subs.length > 0, validUntil: until, next, payments };
 }
 
 /** Ends the subscription in Asaas (which drops the charges still open). Not allowed while a charge is overdue. */

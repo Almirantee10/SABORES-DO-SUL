@@ -763,3 +763,6 @@ body:has(.adm) .header img,body:has(.adm) .footer img{filter:none}
 .warn,.adm-err{animation:sds-shake .4s ease-in-out}
 @keyframes sds-shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+.adm-card h2.sub-state{color:#8fe0a0}
+.adm-card h2.sub-state.late{color:#f08a7f}
