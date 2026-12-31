@@ -1,17 +1,17 @@
 import { connection } from "next/server";
 import { isAdmin, sameOrigin } from "@/lib/server/auth";
-import { AsaasError, PLAN, asaasConfigured, asaasSandbox, getSubscription, isBlocked, recheckLock, subscribe } from "@/lib/server/asaas";
+import { AsaasError, PLAN, asaasConfigured, asaasSandbox, cancel, getAccount, isBlocked, recheckLock, subscribe } from "@/lib/server/asaas";
 
 const state = async () => {
   recheckLock();
-  return { configured: true, sandbox: asaasSandbox(), plan: PLAN, subscription: await getSubscription(), blocked: await isBlocked() };
+  return { configured: true, sandbox: asaasSandbox(), plan: PLAN, account: await getAccount(), blocked: await isBlocked() };
 };
 
 /** Admin: how the site subscription stands. */
 export async function GET() {
   await connection();
   if (!(await isAdmin())) return Response.json({ error: "Entre novamente." }, { status: 401 });
-  if (!asaasConfigured()) return Response.json({ configured: false, sandbox: false, plan: PLAN, subscription: null, blocked: false });
+  if (!asaasConfigured()) return Response.json({ configured: false, sandbox: false, plan: PLAN, account: { active: false, validUntil: PLAN.freeUntil, payments: [] }, blocked: false });
   try {
     return Response.json(await state(), { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
@@ -49,5 +49,20 @@ export async function POST(req: Request) {
     if (e instanceof AsaasError) return Response.json({ error: e.message }, { status: 400 });
     console.error("[assinatura]", e instanceof Error ? e.message : e);
     return Response.json({ error: "Não foi possível criar a assinatura. Tente de novo." }, { status: 502 });
+  }
+}
+
+/** Admin: cancels the subscription. */
+export async function DELETE(req: Request) {
+  if (!sameOrigin(req)) return Response.json({ error: "pedido não permitido" }, { status: 403 });
+  if (!(await isAdmin())) return Response.json({ error: "Entre novamente." }, { status: 401 });
+  if (!asaasConfigured()) return Response.json({ error: "A cobrança ainda não foi configurada." }, { status: 503 });
+  try {
+    await cancel();
+    return Response.json(await state());
+  } catch (e) {
+    if (e instanceof AsaasError) return Response.json({ error: e.message }, { status: 400 });
+    console.error("[assinatura]", e instanceof Error ? e.message : e);
+    return Response.json({ error: "Não foi possível cancelar. Tente de novo." }, { status: 502 });
   }
 }

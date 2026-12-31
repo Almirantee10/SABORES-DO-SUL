@@ -4,9 +4,9 @@ import { useCallback, useEffect, useState } from "react";
 import { ExternalLink, RefreshCw } from "lucide-react";
 import { api, ApiError } from "@/lib/admin-client";
 import { fmt, fmtDate } from "@/lib/data";
-import type { Subscription } from "@/lib/server/asaas";
+import type { Account } from "@/lib/server/asaas";
 
-type State = { configured: boolean; sandbox: boolean; plan: { value: number; months: number; later: number; freeUntil: string }; subscription: Subscription | null; blocked: boolean };
+type State = { configured: boolean; sandbox: boolean; plan: { value: number; months: number; later: number; freeUntil: string }; account: Account; blocked: boolean };
 
 const PAID = ["RECEIVED", "CONFIRMED", "RECEIVED_IN_CASH"];
 const LABEL: Record<string, string> = { PENDING: "Aguardando pagamento", OVERDUE: "Vencida", RECEIVED: "Paga", CONFIRMED: "Paga", RECEIVED_IN_CASH: "Paga", REFUNDED: "Estornada" };
@@ -57,11 +57,25 @@ export function AssinaturaTab({ onSignedOut, onBlocked }: { onSignedOut: () => v
     }
   };
 
-  const sub = s?.subscription;
+  const acc = s?.account;
+  const sub = acc?.active ? acc : null;
   const pl = s?.plan;
   const price = pl ? `Grátis até ${fmtDate(pl.freeUntil)}. Depois, ${fmt(pl.value)} por mês durante ${pl.months} meses e ${fmt(pl.later)} por mês a partir daí.` : "";
   const open = sub?.payments.filter((p) => p.status === "OVERDUE" || p.status === "PENDING").sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0];
   const late = sub?.payments.some((p) => p.status === "OVERDUE");
+
+  const stop = async () => {
+    if (!window.confirm(`Cancelar a assinatura? As cobranças em aberto são removidas e o painel continua liberado até ${fmtDate(acc!.validUntil)}. Depois disso ele é bloqueado.`)) return;
+    setBusy(true);
+    setErr("");
+    try {
+      setS(await api<State>("/api/admin/subscription", "DELETE"));
+    } catch (x) {
+      fail(x);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <div className="adm-pane">
@@ -87,8 +101,10 @@ export function AssinaturaTab({ onSignedOut, onBlocked }: { onSignedOut: () => v
         <>
           <section className="adm-card">
             <h2>{late ? "Assinatura com pagamento atrasado" : open ? "Assinatura ativa, com cobrança em aberto" : "Assinatura em dia"}</h2>
+            <p className="adm-note">Próximo vencimento: <b>{open ? `${fmtDate(open.dueDate)} (${fmt(open.value)})` : "nenhuma fatura em aberto"}</b></p>
+            <p className="adm-note">Válido até: <b>{fmtDate(sub.validUntil)}</b></p>
             {open?.url && <a className="btn btn-primary btn-md" href={open.url} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} /> <span>Pagar {fmt(open.value)} (vence {fmtDate(open.dueDate)})</span></a>}
-            <div><button className="btn btn-ghost btn-sm" disabled={busy} onClick={load}><RefreshCw size={15} className={busy ? "spin" : ""} /> <span>Atualizar situação</span></button></div>
+            <div><button className="btn btn-ghost btn-sm" disabled={busy} onClick={load}><RefreshCw size={15} className={busy ? "spin" : ""} /> <span>Atualizar situação</span></button> <button className="btn btn-ghost btn-sm adm-del" disabled={busy} onClick={stop}>Cancelar assinatura</button></div>
           </section>
           <section className="adm-card">
             <h2>Cobranças</h2>
@@ -106,6 +122,7 @@ export function AssinaturaTab({ onSignedOut, onBlocked }: { onSignedOut: () => v
       {s?.configured && !sub && (
         <form className="adm-card" onSubmit={submit}>
           <h2>Assinar</h2>
+          <p className="adm-note">{acc!.payments.some((p) => PAID.includes(p.status)) ? "Assinatura cancelada. " : ""}Painel liberado até: <b>{fmtDate(acc!.validUntil)}</b></p>
           <label className="adm-f"><span>Nome ou razão social</span><input value={f.name} maxLength={100} required onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
           <div className="adm-two">
             <label className="adm-f"><span>CPF ou CNPJ</span><input inputMode="numeric" value={f.cpfCnpj} maxLength={18} required onChange={(e) => setF({ ...f, cpfCnpj: e.target.value })} /></label>

@@ -15,9 +15,9 @@ const base = () => process.env.ASAAS_URL ?? (asaasSandbox() ? "https://api-sandb
 /** A message from Asaas that is safe to show to the owner (e.g. "CPF inválido"). */
 export class AsaasError extends Error {}
 
-async function call<T>(path: string, body?: unknown): Promise<T> {
+async function call<T>(path: string, body?: unknown, method?: "DELETE"): Promise<T> {
   const res = await fetch(base() + path, {
-    method: body ? "POST" : "GET",
+    method: method ?? (body ? "POST" : "GET"),
     headers: { access_token: process.env.ASAAS_API_KEY as string, "User-Agent": "sabores-do-sul-site", ...(body ? { "Content-Type": "application/json" } : {}) },
     body: body ? JSON.stringify(body) : undefined,
     cache: "no-store",
@@ -37,25 +37,39 @@ type Sub = { id: string; externalReference?: string; deleted?: boolean };
 type Pay = { id: string; status: string; value: number; dueDate: string; invoiceUrl?: string; deleted?: boolean };
 
 export type Payment = { id: string; status: string; value: number; dueDate: string; url: string };
-export type Subscription = { payments: Payment[] };
+/** active = a subscription is running; validUntil = the panel is paid for (or free) up to this day */
+export type Account = { active: boolean; validUntil: string; payments: Payment[] };
 
 const findCustomer = async () => (await call<List<Customer>>(`/customers?externalReference=${REF}`)).data.find((c) => !c.deleted);
 /* the two phases are two subscriptions (the first one ends by itself after PLAN.months charges) */
 const LATER = `${REF}-fase2`;
 const findSubs = async (customer: string) => (await call<List<Sub>>(`/subscriptions?customer=${customer}&limit=100`)).data.filter((s) => !s.deleted);
 
-/** The subscription with its charges, or null when the shop has not subscribed. */
-export async function getSubscription(): Promise<Subscription | null> {
+const PAID = ["RECEIVED", "CONFIRMED", "RECEIVED_IN_CASH"];
+const customerPayments = async (customer: string) => (await call<List<Pay>>(`/payments?customer=${customer}&limit=100`)).data.filter((p) => !p.deleted);
+
+/** Each paid charge is good for one month from its due date; the free period counts too. */
+const validUntil = (pays: Pay[]) => pays.filter((p) => PAID.includes(p.status)).map((p) => addMonths(p.dueDate, 1)).reduce((max, d) => (d > max ? d : max), PLAN.freeUntil);
+
+/** The shop's subscription and charges. Paid charges stay after a cancellation. */
+export async function getAccount(): Promise<Account> {
   const customer = await findCustomer();
-  if (!customer || !(await findSubs(customer.id)).length) return null;
-  const payments = (await call<List<Pay>>(`/payments?customer=${customer.id}&limit=100`)).data
-    .filter((p) => !p.deleted)
+  if (!customer) return { active: false, validUntil: PLAN.freeUntil, payments: [] };
+  const [subs, pays] = await Promise.all([findSubs(customer.id), customerPayments(customer.id)]);
+  const payments = pays
     .sort((a, b) => b.dueDate.localeCompare(a.dueDate))
     .slice(0, 14)
     .map((p) => ({ id: p.id, status: p.status, value: p.value, dueDate: p.dueDate, url: p.invoiceUrl?.startsWith("https://") ? p.invoiceUrl : "" }));
-  return { payments };
+  return { active: subs.length > 0, validUntil: validUntil(pays), payments };
 }
 
+/** Ends the subscription in Asaas (which drops the charges still open). Not allowed while a charge is overdue. */
+export async function cancel(): Promise<void> {
+  const customer = await findCustomer();
+  if (!customer) return;
+  if ((await customerPayments(customer.id)).some((p) => p.status === "OVERDUE")) throw new AsaasError("Há uma cobrança vencida. Pague antes de cancelar a assinatura.");
+  for (const s of await findSubs(customer.id)) await call(`/subscriptions/${s.id}`, undefined, "DELETE");
+}
 export type Payer = { name: string; cpfCnpj: string; email: string; phone: string };
 
 /** Today's date in Palmas (UTC-3). */
@@ -71,15 +85,18 @@ const addMonths = (date: string, n: number) => {
 export async function subscribe(payer: Payer): Promise<void> {
   let customer = await findCustomer();
   if (!customer) customer = await call<Customer>("/customers", { name: payer.name, cpfCnpj: payer.cpfCnpj, email: payer.email, mobilePhone: payer.phone || undefined, externalReference: REF });
-  const subs = await findSubs(customer.id);
-  // first charge: the day after the free period, or in 3 days if that has passed
-  const dayAfterFree = new Date(Date.parse(PLAN.freeUntil) + 86400_000).toISOString().slice(0, 10);
-  const first = today(3) > dayAfterFree ? today(3) : dayAfterFree;
+  const [subs, pays] = await Promise.all([findSubs(customer.id), customerPayments(customer.id)]);
+  // first charge: the day after what is already free or paid, or in 3 days if that has passed
+  const covered = validUntil(pays);
+  const dayAfter = covered === PLAN.freeUntil ? new Date(Date.parse(covered) + 86400_000).toISOString().slice(0, 10) : covered;
+  const first = today(3) > dayAfter ? today(3) : dayAfter;
+  // whoever cancels and comes back does not get the introductory months again
+  const introLeft = Math.max(0, PLAN.months - pays.filter((p) => PAID.includes(p.status) && p.value === PLAN.value).length);
   const common = { customer: customer.id, billingType: "UNDEFINED", cycle: "MONTHLY" };
-  if (!subs.some((s) => s.externalReference === REF))
-    await call("/subscriptions", { ...common, value: PLAN.value, nextDueDate: first, maxPayments: PLAN.months, description: PLAN.description, externalReference: REF });
+  if (introLeft && !subs.some((s) => s.externalReference === REF))
+    await call("/subscriptions", { ...common, value: PLAN.value, nextDueDate: first, maxPayments: introLeft, description: PLAN.description, externalReference: REF });
   if (!subs.some((s) => s.externalReference === LATER))
-    await call("/subscriptions", { ...common, value: PLAN.later, nextDueDate: addMonths(first, PLAN.months), description: PLAN.description, externalReference: LATER });
+    await call("/subscriptions", { ...common, value: PLAN.later, nextDueDate: addMonths(first, introLeft), description: PLAN.description, externalReference: LATER });
 }
 /* ----------------------------------------------------------------- panel lock */
 
@@ -106,7 +123,8 @@ export async function isBlocked(): Promise<boolean> {
     const daysSince = (date: string) => (Date.parse(today()) - Date.parse(date)) / 86400_000;
     const late = overdue.some((p) => grace === 0 || daysSince(p.dueDate) > grace);
     // after the free period (plus the grace days) the panel needs a subscription
-    const missing = daysSince(PLAN.freeUntil) > grace && !(customer && (await findSubs(customer.id)).length);
+    // what was already paid keeps the panel open even after a cancellation
+    const missing = daysSince(PLAN.freeUntil) > grace && !(customer && (await findSubs(customer.id)).length) && daysSince(customer ? validUntil(await customerPayments(customer.id)) : PLAN.freeUntil) > grace;
     const blocked = late || missing;
     lock = { at: Date.now(), blocked };
     return blocked;
