@@ -156,6 +156,21 @@ function BottomSheet({ title, onClose, children, footer }: { title: string; onCl
     gsap.to(panel.current, { yPercent: 100, duration: 0.45, ease: "power3.in", onComplete: onClose });
   }, [onClose]);
 
+  const drag = useRef<{ y: number; t: number } | null>(null);
+  const dragStart = (e: React.TouchEvent) => { drag.current = { y: e.touches[0].clientY, t: e.timeStamp }; };
+  const dragMove = (e: React.TouchEvent) => {
+    if (drag.current) gsap.set(panel.current, { y: Math.max(0, e.touches[0].clientY - drag.current.y) });
+  };
+  const dragEnd = (e: React.TouchEvent) => {
+    const d = drag.current;
+    drag.current = null;
+    if (!d) return;
+    const moved = e.changedTouches[0].clientY - d.y;
+    // a quick flick closes it even when it barely moved
+    if (moved > 100 || (moved > 20 && moved / (e.timeStamp - d.t) > 0.5)) close();
+    else gsap.to(panel.current, { y: 0, duration: 0.35, ease: "back.out(2)" });
+  };
+
   useGSAP(() => {
     if (noMotion()) return;
     gsap.fromTo(back.current, { opacity: 0 }, { opacity: 1, duration: 0.4 });
@@ -175,7 +190,7 @@ function BottomSheet({ title, onClose, children, footer }: { title: string; onCl
     <div className="sheet-root" role="dialog" aria-modal aria-label={title}>
       <div className="sheet-back" ref={back} onClick={close} />
       <div className="sheet" ref={panel}>
-        <div className="sheet-head">
+        <div className="sheet-head" onTouchStart={dragStart} onTouchMove={dragMove} onTouchEnd={dragEnd} style={{ touchAction: "none" }}>
           <h3>{title}</h3>
           <button className="iconbtn" onClick={close} aria-label="Fechar"><X size={20} /></button>
         </div>

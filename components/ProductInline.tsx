@@ -5,6 +5,7 @@ import { Plus } from "lucide-react";
 import { fmt, maxFlavors, type Product } from "@/lib/data";
 import { promoPrice } from "@/lib/promo";
 import { gsap, noMotion } from "@/lib/gsap";
+import { flyToCart } from "@/lib/fly";
 import { readExtras } from "@/lib/extras";
 import { ExtrasPicker } from "./ExtrasPicker";
 import { useStore } from "./Store";
@@ -46,6 +47,7 @@ export function ProductInline({ p }: { p: Product }) {
   const add = () => {
     if (need || blocked || ex.problem) return;
     addDirect({ pid: p.id, size: z ? z.id : null, flavors: picked, qty: Math.max(qty, min), obs: obs.trim(), extras });
+    flyToCart(btn.current);
     setExtras([]);
     setFlavors([]);
     setObs("");

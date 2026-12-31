@@ -750,3 +750,16 @@ body:has(.adm){
 background:#150D0C;color:#F5EBDD}
 body:has(.adm) .header{background:rgba(21,13,12,.9)}
 body:has(.adm) .header img,body:has(.adm) .footer img{filter:none}
+
+/* entrega: acessibilidade e microinteracoes */
+.skip-link{position:fixed;left:16px;top:-80px;z-index:200;padding:12px 20px;border-radius:8px;background:#7A5206;color:#fff;font-weight:700}
+.skip-link:focus{top:12px;color:#fff}
+.btn:not(:disabled):active,.iconbtn:not(:disabled):active,.cart-link:active{transform:scale(.96)}
+.iconbtn,.stepper button{position:relative}
+.iconbtn::after,.stepper button::after{content:"";position:absolute;inset:-6px}
+.fly{position:fixed;z-index:120;pointer-events:none}
+.fly i{display:block;width:18px;height:18px;border-radius:50%;background:#AD7A12;box-shadow:0 0 0 4px rgba(173,122,18,.25)}
+.feat-row{scroll-snap-type:x mandatory}
+.warn,.adm-err{animation:sds-shake .4s ease-in-out}
+@keyframes sds-shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
