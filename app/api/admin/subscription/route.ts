@@ -4,14 +4,14 @@ import { AsaasError, PLAN, asaasConfigured, asaasSandbox, getSubscription, isBlo
 
 const state = async () => {
   recheckLock();
-  return { configured: true, sandbox: asaasSandbox(), value: PLAN.value, subscription: await getSubscription(), blocked: await isBlocked() };
+  return { configured: true, sandbox: asaasSandbox(), plan: PLAN, subscription: await getSubscription(), blocked: await isBlocked() };
 };
 
 /** Admin: how the site subscription stands. */
 export async function GET() {
   await connection();
   if (!(await isAdmin())) return Response.json({ error: "Entre novamente." }, { status: 401 });
-  if (!asaasConfigured()) return Response.json({ configured: false, sandbox: false, value: PLAN.value, subscription: null, blocked: false });
+  if (!asaasConfigured()) return Response.json({ configured: false, sandbox: false, plan: PLAN, subscription: null, blocked: false });
   try {
     return Response.json(await state(), { headers: { "Cache-Control": "no-store" } });
   } catch (e) {

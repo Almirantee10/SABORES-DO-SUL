@@ -6,7 +6,7 @@ import { api, ApiError } from "@/lib/admin-client";
 import { fmt, fmtDate } from "@/lib/data";
 import type { Subscription } from "@/lib/server/asaas";
 
-type State = { configured: boolean; sandbox: boolean; value: number; subscription: Subscription | null; blocked: boolean };
+type State = { configured: boolean; sandbox: boolean; plan: { value: number; months: number; later: number; freeUntil: string }; subscription: Subscription | null; blocked: boolean };
 
 const PAID = ["RECEIVED", "CONFIRMED", "RECEIVED_IN_CASH"];
 const LABEL: Record<string, string> = { PENDING: "Aguardando pagamento", OVERDUE: "Vencida", RECEIVED: "Paga", CONFIRMED: "Paga", RECEIVED_IN_CASH: "Paga", REFUNDED: "Estornada" };
@@ -58,19 +58,21 @@ export function AssinaturaTab({ onSignedOut, onBlocked }: { onSignedOut: () => v
   };
 
   const sub = s?.subscription;
+  const pl = s?.plan;
+  const price = pl ? `Grátis até ${fmtDate(pl.freeUntil)}. Depois, ${fmt(pl.value)} por mês durante ${pl.months} meses e ${fmt(pl.later)} por mês a partir daí.` : "";
   const open = sub?.payments.filter((p) => p.status === "OVERDUE" || p.status === "PENDING").sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0];
   const late = sub?.payments.some((p) => p.status === "OVERDUE");
 
   return (
     <div className="adm-pane">
-      <p className="adm-note">Assinatura mensal do seu site: {fmt(s?.value ?? 100)} por mês. O pagamento é feito na página segura do Asaas, por Pix, boleto ou cartão.</p>
+      <p className="adm-note">Assinatura mensal do seu site. {price} O pagamento é feito na página segura do Asaas, por Pix, boleto ou cartão.</p>
       {s?.sandbox && <p className="adm-note"><b>Modo de teste:</b> nenhuma cobrança é real.</p>}
       {err && <p className="adm-err" role="alert">{err}</p>}
       {!s && !err && <p className="adm-note">Carregando…</p>}
       {s?.blocked && (
         <section className="adm-card">
           <h2>Painel bloqueado</h2>
-          <p className="adm-note">Há uma cobrança vencida além do prazo de carência. Pague abaixo e toque em “Atualizar situação”: o painel volta assim que o Asaas confirmar. O site e os pedidos dos clientes continuam funcionando.</p>
+          <p className="adm-note">O período grátis terminou sem assinatura, ou há uma cobrança vencida além do prazo de carência. Assine ou pague abaixo e toque em “Atualizar situação”. O site e os pedidos dos clientes continuam funcionando.</p>
           {!sub && <button className="btn btn-outline btn-sm" disabled={busy} onClick={load}><RefreshCw size={15} className={busy ? "spin" : ""} /> <span>Atualizar situação</span></button>}
         </section>
       )}
@@ -85,7 +87,6 @@ export function AssinaturaTab({ onSignedOut, onBlocked }: { onSignedOut: () => v
         <>
           <section className="adm-card">
             <h2>{late ? "Assinatura com pagamento atrasado" : open ? "Assinatura ativa, com cobrança em aberto" : "Assinatura em dia"}</h2>
-            <p className="adm-note">{fmt(sub.value)} por mês · próximo vencimento gerado: {fmtDate(sub.nextDueDate)}</p>
             {open?.url && <a className="btn btn-primary btn-md" href={open.url} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} /> <span>Pagar {fmt(open.value)} (vence {fmtDate(open.dueDate)})</span></a>}
             <div><button className="btn btn-ghost btn-sm" disabled={busy} onClick={load}><RefreshCw size={15} className={busy ? "spin" : ""} /> <span>Atualizar situação</span></button></div>
           </section>
@@ -104,14 +105,14 @@ export function AssinaturaTab({ onSignedOut, onBlocked }: { onSignedOut: () => v
 
       {s?.configured && !sub && (
         <form className="adm-card" onSubmit={submit}>
-          <h2>Assinar por {fmt(s.value)} ao mês</h2>
+          <h2>Assinar</h2>
           <label className="adm-f"><span>Nome ou razão social</span><input value={f.name} maxLength={100} required onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
           <div className="adm-two">
             <label className="adm-f"><span>CPF ou CNPJ</span><input inputMode="numeric" value={f.cpfCnpj} maxLength={18} required onChange={(e) => setF({ ...f, cpfCnpj: e.target.value })} /></label>
             <label className="adm-f"><span>Telefone (opcional)</span><input inputMode="tel" value={f.phone} maxLength={20} onChange={(e) => setF({ ...f, phone: e.target.value })} /></label>
           </div>
           <label className="adm-f"><span>E-mail para receber as cobranças</span><input type="email" value={f.email} maxLength={100} required onChange={(e) => setF({ ...f, email: e.target.value })} /></label>
-          <p className="adm-note">A primeira cobrança vence em 3 dias e as próximas todo mês. Esses dados são enviados ao Asaas para emitir a cobrança.</p>
+          <p className="adm-note">Nada é cobrado no período grátis: a primeira cobrança vence depois dele (ou em 3 dias, se já tiver terminado) e as próximas todo mês. Esses dados são enviados ao Asaas para emitir a cobrança.</p>
           <button className="btn btn-primary btn-md" disabled={busy}>{busy ? "Criando…" : "Assinar"}</button>
         </form>
       )}
