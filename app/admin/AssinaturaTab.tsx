@@ -6,21 +6,22 @@ import { api, ApiError } from "@/lib/admin-client";
 import { fmt, fmtDate } from "@/lib/data";
 import type { Account } from "@/lib/server/asaas";
 
+export type Billing = State;
 type State = { configured: boolean; sandbox: boolean; plan: { value: number; months: number; later: number; freeUntil: string }; account: Account; blocked: boolean };
 
 const PAID = ["RECEIVED", "CONFIRMED", "RECEIVED_IN_CASH"];
 const LABEL: Record<string, string> = { PENDING: "Aguardando pagamento", OVERDUE: "Vencida", RECEIVED: "Paga", CONFIRMED: "Paga", RECEIVED_IN_CASH: "Paga", REFUNDED: "Estornada" };
 
 /** The site's own monthly subscription (R$ 100), paid on Asaas' page. */
-export function AssinaturaTab({ onSignedOut, onBlocked }: { onSignedOut: () => void; onBlocked: (blocked: boolean) => void }) {
+export function AssinaturaTab({ onSignedOut, onBilling }: { onSignedOut: () => void; onBilling: (state: State) => void }) {
   const [s, setS] = useState<State | null>(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [f, setF] = useState({ name: "", cpfCnpj: "", email: "", phone: "" });
 
   useEffect(() => {
-    if (s) onBlocked(s.blocked);
-  }, [s, onBlocked]);
+    if (s) onBilling(s);
+  }, [s, onBilling]);
 
   const fail = useCallback((e: unknown) => {
     if (e instanceof ApiError && e.status === 401) onSignedOut();

@@ -3,10 +3,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { BarChart3, ClipboardList, CreditCard, FileText, KeyRound, LayoutDashboard, LayoutList, ListPlus, Lock, LogOut, Settings, Tag, Users, UtensilsCrossed } from "lucide-react";
 import { api, ApiError } from "@/lib/admin-client";
+import { fmtDate } from "@/lib/data";
 import { useCatalog } from "@/components/Catalog";
 import { AccessTab } from "./AccessTab";
 import { PasswordInput } from "./PasswordInput";
-import { AssinaturaTab } from "./AssinaturaTab";
+import { AssinaturaTab, type Billing } from "./AssinaturaTab";
 import { AdicionaisTab } from "./AdicionaisTab";
 import { CatsTab } from "./CatsTab";
 import { CrmTab, type CrmView } from "./CrmTab";
@@ -109,17 +110,25 @@ function Shell({ user, onSignedOut }: { user: string; onSignedOut: () => void })
   const [togglingShop, setTogglingShop] = useState(false);
   const [blocked, setBlocked] = useState(false); // subscription overdue: only the Assinatura tab
   const shown = blocked ? "assinatura" : area;
+  const [freeUntil, setFreeUntil] = useState(""); // filled while the shop has not subscribed: shows the reminder
+  const onBilling = useCallback((d: Billing) => {
+    setBlocked(d.blocked);
+    setFreeUntil(d.configured && !d.account.active ? d.plan.freeUntil : "");
+  }, []);
+  // whole days left, counted on the calendar in Palmas (UTC-3)
+  const [now] = useState(() => new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10));
+  const daysLeft = freeUntil ? Math.round((Date.parse(freeUntil) - Date.parse(now)) / 86400_000) : 0;
 
   useEffect(() => {
     let live = true;
     (async () => {
       try {
-        const d = await api<{ blocked: boolean }>("/api/admin/subscription", "GET");
-        if (live) setBlocked(d.blocked);
+        const d = await api<Billing>("/api/admin/subscription", "GET");
+        if (live) onBilling(d);
       } catch {}
     })();
     return () => { live = false; };
-  }, []);
+  }, [onBilling]);
 
   // shop switch + number of new orders for the badge (checked again every 2 min)
   useEffect(() => {
@@ -176,6 +185,17 @@ function Shell({ user, onSignedOut }: { user: string; onSignedOut: () => void })
         </div>
       </header>
 
+      {freeUntil && !blocked && (
+        <div className="adm-trial" role="status">
+          <span>
+            {daysLeft >= 0
+              ? <><b>O teste grátis acaba dia {fmtDate(freeUntil)}</b> ({daysLeft === 0 ? "é hoje" : daysLeft === 1 ? "falta 1 dia" : `faltam ${daysLeft} dias`}). Faça a assinatura para continuar usando o painel.</>
+              : <><b>O teste grátis acabou dia {fmtDate(freeUntil)}.</b> Faça a assinatura para o painel não ser bloqueado.</>}
+          </span>
+          {shown !== "assinatura" && <button className="btn btn-primary btn-sm" onClick={() => setArea("assinatura")}>Assinar agora</button>}
+        </div>
+      )}
+
       <nav className="adm-areas" aria-label="Áreas do painel">
         {AREAS.filter((a) => !blocked || a.id === "assinatura").map(({ id, label, Icon }) => (
           <button key={id} className={shown === id ? "on" : ""} aria-current={shown === id ? "page" : undefined} onClick={() => setArea(id)}>
@@ -190,7 +210,7 @@ function Shell({ user, onSignedOut }: { user: string; onSignedOut: () => void })
       {shown === "categorias" && <CatsTab onSignedOut={onSignedOut} />}
       {shown === "promocoes" && <PromoTab onSignedOut={onSignedOut} />}
       {shown === "configuracoes" && <LojaTab onSignedOut={onSignedOut} />}
-      {shown === "assinatura" && <AssinaturaTab onSignedOut={onSignedOut} onBlocked={setBlocked} />}
+      {shown === "assinatura" && <AssinaturaTab onSignedOut={onSignedOut} onBilling={onBilling} />}
       {shown === "acesso" && <AccessTab user={user} onChanged={() => void 0} onSignedOut={onSignedOut} />}
     </div>
   );
