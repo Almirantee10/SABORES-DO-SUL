@@ -107,6 +107,19 @@ function Shell({ user, onSignedOut }: { user: string; onSignedOut: () => void })
   const [closedMsg, setClosedMsg] = useState("");
   const [novos, setNovos] = useState(0);
   const [togglingShop, setTogglingShop] = useState(false);
+  const [blocked, setBlocked] = useState(false); // subscription overdue: only the Assinatura tab
+  const shown = blocked ? "assinatura" : area;
+
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      try {
+        const d = await api<{ blocked: boolean }>("/api/admin/subscription", "GET");
+        if (live) setBlocked(d.blocked);
+      } catch {}
+    })();
+    return () => { live = false; };
+  }, []);
 
   // shop switch + number of new orders for the badge (checked again every 2 min)
   useEffect(() => {
@@ -153,7 +166,7 @@ function Shell({ user, onSignedOut }: { user: string; onSignedOut: () => void })
       <header className="adm-top">
         <h1>Painel do administrador</h1>
         <div className="adm-top-r">
-          {manual !== null && (
+          {manual !== null && !blocked && (
             <button className={`shop-pill ${catalog.open ? "is-open" : "is-closed"}`} onClick={toggleShop} disabled={togglingShop} title="Toque para abrir ou fechar a loja" aria-label={manual ? "Fechar a loja" : "Abrir a loja"}>
               <i aria-hidden />
               {manual ? (catalog.open ? "Loja aberta" : "Fora do horário") : "Loja fechada"}
@@ -164,20 +177,21 @@ function Shell({ user, onSignedOut }: { user: string; onSignedOut: () => void })
       </header>
 
       <nav className="adm-areas" aria-label="Áreas do painel">
-        {AREAS.map(({ id, label, Icon }) => (
-          <button key={id} className={area === id ? "on" : ""} aria-current={area === id ? "page" : undefined} onClick={() => setArea(id)}>
+        {AREAS.filter((a) => !blocked || a.id === "assinatura").map(({ id, label, Icon }) => (
+          <button key={id} className={shown === id ? "on" : ""} aria-current={shown === id ? "page" : undefined} onClick={() => setArea(id)}>
             <Icon size={18} /> <span>{label}</span>{id === "pedidos" && novos > 0 ? <em className="dot">{novos}</em> : null}
           </button>
         ))}
       </nav>
 
-      {(area === "dashboard" || area === "pedidos" || area === "clientes" || area === "faturamento" || area === "relatorios") && <CrmTab key={area} view={area as CrmView} onSignedOut={onSignedOut} />}
-      {area === "produtos" && <MenuTab onSignedOut={onSignedOut} />}
-      {area === "adicionais" && <AdicionaisTab onSignedOut={onSignedOut} />}
-      {area === "categorias" && <CatsTab onSignedOut={onSignedOut} />}
-      {area === "promocoes" && <PromoTab onSignedOut={onSignedOut} />}
-      {area === "configuracoes" && <LojaTab onSignedOut={onSignedOut} />}      {area === "assinatura" && <AssinaturaTab onSignedOut={onSignedOut} />}
-      {area === "acesso" && <AccessTab user={user} onChanged={() => void 0} onSignedOut={onSignedOut} />}
+      {(shown === "dashboard" || shown === "pedidos" || shown === "clientes" || shown === "faturamento" || shown === "relatorios") && <CrmTab key={shown} view={shown as CrmView} onSignedOut={onSignedOut} />}
+      {shown === "produtos" && <MenuTab onSignedOut={onSignedOut} />}
+      {shown === "adicionais" && <AdicionaisTab onSignedOut={onSignedOut} />}
+      {shown === "categorias" && <CatsTab onSignedOut={onSignedOut} />}
+      {shown === "promocoes" && <PromoTab onSignedOut={onSignedOut} />}
+      {shown === "configuracoes" && <LojaTab onSignedOut={onSignedOut} />}
+      {shown === "assinatura" && <AssinaturaTab onSignedOut={onSignedOut} onBlocked={setBlocked} />}
+      {shown === "acesso" && <AccessTab user={user} onChanged={() => void 0} onSignedOut={onSignedOut} />}
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { locked } from "@/lib/server/asaas";
 import { isAdmin, sameOrigin } from "@/lib/server/auth";
 import { saveImage } from "@/lib/server/storage";
 
@@ -7,6 +8,8 @@ const MAX = 3 * 1024 * 1024; // the admin screen shrinks photos first, so real f
 export async function POST(req: Request) {
   if (!sameOrigin(req)) return Response.json({ error: "pedido não permitido" }, { status: 403 });
   if (!(await isAdmin())) return Response.json({ error: "Entre novamente." }, { status: 401 });
+  const lockedRes = await locked();
+  if (lockedRes) return lockedRes;
 
   let file: FormDataEntryValue | null = null;
   let png = false;

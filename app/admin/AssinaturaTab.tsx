@@ -6,17 +6,21 @@ import { api, ApiError } from "@/lib/admin-client";
 import { fmt, fmtDate } from "@/lib/data";
 import type { Subscription } from "@/lib/server/asaas";
 
-type State = { configured: boolean; sandbox: boolean; value: number; subscription: Subscription | null };
+type State = { configured: boolean; sandbox: boolean; value: number; subscription: Subscription | null; blocked: boolean };
 
 const PAID = ["RECEIVED", "CONFIRMED", "RECEIVED_IN_CASH"];
 const LABEL: Record<string, string> = { PENDING: "Aguardando pagamento", OVERDUE: "Vencida", RECEIVED: "Paga", CONFIRMED: "Paga", RECEIVED_IN_CASH: "Paga", REFUNDED: "Estornada" };
 
 /** The site's own monthly subscription (R$ 100), paid on Asaas' page. */
-export function AssinaturaTab({ onSignedOut }: { onSignedOut: () => void }) {
+export function AssinaturaTab({ onSignedOut, onBlocked }: { onSignedOut: () => void; onBlocked: (blocked: boolean) => void }) {
   const [s, setS] = useState<State | null>(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [f, setF] = useState({ name: "", cpfCnpj: "", email: "", phone: "" });
+
+  useEffect(() => {
+    if (s) onBlocked(s.blocked);
+  }, [s, onBlocked]);
 
   const fail = useCallback((e: unknown) => {
     if (e instanceof ApiError && e.status === 401) onSignedOut();
@@ -63,6 +67,13 @@ export function AssinaturaTab({ onSignedOut }: { onSignedOut: () => void }) {
       {s?.sandbox && <p className="adm-note"><b>Modo de teste:</b> nenhuma cobrança é real.</p>}
       {err && <p className="adm-err" role="alert">{err}</p>}
       {!s && !err && <p className="adm-note">Carregando…</p>}
+      {s?.blocked && (
+        <section className="adm-card">
+          <h2>Painel bloqueado</h2>
+          <p className="adm-note">Há uma cobrança vencida além do prazo de carência. Pague abaixo e toque em “Atualizar situação”: o painel volta assim que o Asaas confirmar. O site e os pedidos dos clientes continuam funcionando.</p>
+          {!sub && <button className="btn btn-outline btn-sm" disabled={busy} onClick={load}><RefreshCw size={15} className={busy ? "spin" : ""} /> <span>Atualizar situação</span></button>}
+        </section>
+      )}
       {s && !s.configured && (
         <section className="adm-card">
           <h2>Cobrança ainda não ativada</h2>

@@ -1,10 +1,13 @@
-﻿import { isAdmin, sameOrigin } from "@/lib/server/auth";
+import { locked } from "@/lib/server/asaas";
+import { isAdmin, sameOrigin } from "@/lib/server/auth";
 import { readStore, writeStore } from "@/lib/server/storage";
 
 /** Admin: opens or closes the shop. */
 export async function PUT(req: Request) {
   if (!sameOrigin(req)) return Response.json({ error: "pedido não permitido" }, { status: 403 });
   if (!(await isAdmin())) return Response.json({ error: "Entre novamente." }, { status: 401 });
+  const lockedRes = await locked();
+  if (lockedRes) return lockedRes;
 
   let body: { open?: unknown; closedMessage?: unknown } = {};
   try {

@@ -1,3 +1,4 @@
+import { locked } from "@/lib/server/asaas";
 import { connection } from "next/server";
 import { isAdmin, sameOrigin } from "@/lib/server/auth";
 import { deleteOrder, isStatus, listOrders, ordersConfigured, patchOrder, repeatOrder, setPayStatus, setStatus } from "@/lib/server/orders";
@@ -8,6 +9,8 @@ import type { OrderStatus } from "@/lib/orders";
 export async function GET() {
   await connection();
   if (!(await isAdmin())) return Response.json({ error: "Entre novamente." }, { status: 401 });
+  const lockedRes = await locked();
+  if (lockedRes) return lockedRes;
   if (!ordersConfigured()) return Response.json({ configured: false, orders: [] });
   try {
     return Response.json({ configured: true, orders: await listOrders(12) }, { headers: { "Cache-Control": "no-store" } });
@@ -20,6 +23,8 @@ export async function GET() {
 export async function PUT(req: Request) {
   if (!sameOrigin(req)) return Response.json({ error: "pedido não permitido" }, { status: 403 });
   if (!(await isAdmin())) return Response.json({ error: "Entre novamente." }, { status: 401 });
+  const lockedRes = await locked();
+  if (lockedRes) return lockedRes;
 
   let body: { id?: unknown; status?: unknown; payStatus?: unknown; edit?: unknown } = {};
   try {
@@ -51,6 +56,8 @@ export async function PUT(req: Request) {
 export async function POST(req: Request) {
   if (!sameOrigin(req)) return Response.json({ error: "pedido não permitido" }, { status: 403 });
   if (!(await isAdmin())) return Response.json({ error: "Entre novamente." }, { status: 401 });
+  const lockedRes = await locked();
+  if (lockedRes) return lockedRes;
   let body: { repeat?: unknown } = {};
   try {
     body = await req.json();
@@ -69,6 +76,8 @@ export async function POST(req: Request) {
 export async function DELETE(req: Request) {
   if (!sameOrigin(req)) return Response.json({ error: "pedido não permitido" }, { status: 403 });
   if (!(await isAdmin())) return Response.json({ error: "Entre novamente." }, { status: 401 });
+  const lockedRes = await locked();
+  if (lockedRes) return lockedRes;
   let body: { id?: unknown } = {};
   try {
     body = await req.json();

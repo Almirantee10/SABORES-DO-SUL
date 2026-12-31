@@ -65,3 +65,38 @@ export async function subscribe(payer: Payer): Promise<void> {
   const nextDueDate = new Date(Date.now() - 3 * 3600_000 + 3 * 86400_000).toISOString().slice(0, 10);
   await call("/subscriptions", { customer: customer.id, billingType: "UNDEFINED", value: PLAN.value, nextDueDate, cycle: "MONTHLY", description: PLAN.description, externalReference: REF });
 }
+
+/* ----------------------------------------------------------------- panel lock */
+
+/** Days a charge may stay unpaid after its due date before the panel locks (default 2). With 0, any overdue charge locks at once: handy to test in the sandbox. */
+const graceDays = () => {
+  const n = Number(process.env.ASAAS_CARENCIA ?? 2);
+  return Number.isInteger(n) && n >= 0 ? n : 2;
+};
+
+let lock: { at: number; blocked: boolean } | null = null;
+
+/** Forgets the last answer, so a payment just made unlocks the panel right away. */
+export const recheckLock = () => { lock = null; };
+
+/** True when a charge is overdue beyond the grace days. If Asaas cannot be reached the panel stays open. */
+export async function isBlocked(): Promise<boolean> {
+  if (!asaasConfigured()) return false;
+  // a locked answer is rechecked soon (the owner may have just paid), an open one can wait
+  if (lock && Date.now() - lock.at < (lock.blocked ? 15_000 : 600_000)) return lock.blocked;
+  try {
+    const customer = await findCustomer();
+    const overdue = customer ? (await call<List<Pay>>(`/payments?customer=${customer.id}&status=OVERDUE`)).data.filter((p) => !p.deleted) : [];
+    const today = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
+    const grace = graceDays();
+    const blocked = overdue.some((p) => grace === 0 || (Date.parse(today) - Date.parse(p.dueDate)) / 86400_000 > grace);
+    lock = { at: Date.now(), blocked };
+    return blocked;
+  } catch (e) {
+    console.error("[assinatura]", e instanceof Error ? e.message : e);
+    return false;
+  }
+}
+
+/** For the panel's routes: the answer to give while the panel is locked, or null. */
+export const locked = async () => ((await isBlocked()) ? Response.json({ error: "Painel bloqueado: a assinatura está atrasada. Pague na aba Assinatura." }, { status: 402 }) : null);

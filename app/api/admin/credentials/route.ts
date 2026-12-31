@@ -1,3 +1,4 @@
+import { locked } from "@/lib/server/asaas";
 import { clearFails, clientIp, isAdmin, recordFail, sameOrigin, startSession, throttled } from "@/lib/server/auth";
 import { checkPassword, saveCredentials } from "@/lib/server/credentials";
 import { ordersConfigured } from "@/lib/server/orders";
@@ -6,6 +7,8 @@ import { ordersConfigured } from "@/lib/server/orders";
 export async function PUT(req: Request) {
   if (!sameOrigin(req)) return Response.json({ error: "pedido não permitido" }, { status: 403 });
   if (!(await isAdmin())) return Response.json({ error: "Entre novamente." }, { status: 401 });
+  const lockedRes = await locked();
+  if (lockedRes) return lockedRes;
   const ip = clientIp(req);
   if (throttled(ip)) return Response.json({ error: "Muitas tentativas. Tente de novo em alguns minutos." }, { status: 429 });
 

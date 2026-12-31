@@ -1,14 +1,17 @@
 import { connection } from "next/server";
 import { isAdmin, sameOrigin } from "@/lib/server/auth";
-import { AsaasError, PLAN, asaasConfigured, asaasSandbox, getSubscription, subscribe } from "@/lib/server/asaas";
+import { AsaasError, PLAN, asaasConfigured, asaasSandbox, getSubscription, isBlocked, recheckLock, subscribe } from "@/lib/server/asaas";
 
-const state = async () => ({ configured: true, sandbox: asaasSandbox(), value: PLAN.value, subscription: await getSubscription() });
+const state = async () => {
+  recheckLock();
+  return { configured: true, sandbox: asaasSandbox(), value: PLAN.value, subscription: await getSubscription(), blocked: await isBlocked() };
+};
 
 /** Admin: how the site subscription stands. */
 export async function GET() {
   await connection();
   if (!(await isAdmin())) return Response.json({ error: "Entre novamente." }, { status: 401 });
-  if (!asaasConfigured()) return Response.json({ configured: false, sandbox: false, value: PLAN.value, subscription: null });
+  if (!asaasConfigured()) return Response.json({ configured: false, sandbox: false, value: PLAN.value, subscription: null, blocked: false });
   try {
     return Response.json(await state(), { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
