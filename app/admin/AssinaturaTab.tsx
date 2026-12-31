@@ -1,0 +1,109 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { ExternalLink, RefreshCw } from "lucide-react";
+import { api, ApiError } from "@/lib/admin-client";
+import { fmt, fmtDate } from "@/lib/data";
+import type { Subscription } from "@/lib/server/asaas";
+
+type State = { configured: boolean; sandbox: boolean; value: number; subscription: Subscription | null };
+
+const PAID = ["RECEIVED", "CONFIRMED", "RECEIVED_IN_CASH"];
+const LABEL: Record<string, string> = { PENDING: "Aguardando pagamento", OVERDUE: "Vencida", RECEIVED: "Paga", CONFIRMED: "Paga", RECEIVED_IN_CASH: "Paga", REFUNDED: "Estornada" };
+
+/** The site's own monthly subscription (R$ 100), paid on Asaas' page. */
+export function AssinaturaTab({ onSignedOut }: { onSignedOut: () => void }) {
+  const [s, setS] = useState<State | null>(null);
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [f, setF] = useState({ name: "", cpfCnpj: "", email: "", phone: "" });
+
+  const fail = useCallback((e: unknown) => {
+    if (e instanceof ApiError && e.status === 401) onSignedOut();
+    else setErr(e instanceof Error ? e.message : "Não foi possível falar com o servidor.");
+  }, [onSignedOut]);
+
+  const load = useCallback(async () => {
+    setBusy(true);
+    try {
+      setS(await api<State>("/api/admin/subscription", "GET"));
+      setErr("");
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(false);
+    }
+  }, [fail]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads the subscription when the tab opens
+    void load();
+  }, [load]);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setErr("");
+    try {
+      setS(await api<State>("/api/admin/subscription", "POST", f));
+    } catch (x) {
+      fail(x);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const sub = s?.subscription;
+  const open = sub?.payments.filter((p) => p.status === "OVERDUE" || p.status === "PENDING").sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0];
+  const late = sub?.payments.some((p) => p.status === "OVERDUE");
+
+  return (
+    <div className="adm-pane">
+      <p className="adm-note">Assinatura mensal do seu site: {fmt(s?.value ?? 100)} por mês. O pagamento é feito na página segura do Asaas, por Pix, boleto ou cartão.</p>
+      {s?.sandbox && <p className="adm-note"><b>Modo de teste:</b> nenhuma cobrança é real.</p>}
+      {err && <p className="adm-err" role="alert">{err}</p>}
+      {!s && !err && <p className="adm-note">Carregando…</p>}
+      {s && !s.configured && (
+        <section className="adm-card">
+          <h2>Cobrança ainda não ativada</h2>
+          <p className="adm-note">Falta cadastrar a variável <b>ASAAS_API_KEY</b> na Vercel e publicar de novo.</p>
+        </section>
+      )}
+
+      {s?.configured && sub && (
+        <>
+          <section className="adm-card">
+            <h2>{late ? "Assinatura com pagamento atrasado" : open ? "Assinatura ativa, com cobrança em aberto" : "Assinatura em dia"}</h2>
+            <p className="adm-note">{fmt(sub.value)} por mês · próximo vencimento gerado: {fmtDate(sub.nextDueDate)}</p>
+            {open?.url && <a className="btn btn-primary btn-md" href={open.url} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} /> <span>Pagar {fmt(open.value)} (vence {fmtDate(open.dueDate)})</span></a>}
+            <div><button className="btn btn-ghost btn-sm" disabled={busy} onClick={load}><RefreshCw size={15} className={busy ? "spin" : ""} /> <span>Atualizar situação</span></button></div>
+          </section>
+          <section className="adm-card">
+            <h2>Cobranças</h2>
+            {sub.payments.length === 0 && <p className="adm-note">A primeira cobrança está sendo gerada. Toque em “Atualizar situação” em alguns instantes.</p>}
+            {sub.payments.map((p) => (
+              <p key={p.id} className="adm-note">
+                <b>{fmtDate(p.dueDate)}</b> · {fmt(p.value)} · {LABEL[p.status] ?? p.status}
+                {p.url && <> · <a href={p.url} target="_blank" rel="noopener noreferrer">{PAID.includes(p.status) ? "Ver comprovante" : "Abrir cobrança"}</a></>}
+              </p>
+            ))}
+          </section>
+        </>
+      )}
+
+      {s?.configured && !sub && (
+        <form className="adm-card" onSubmit={submit}>
+          <h2>Assinar por {fmt(s.value)} ao mês</h2>
+          <label className="adm-f"><span>Nome ou razão social</span><input value={f.name} maxLength={100} required onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
+          <div className="adm-two">
+            <label className="adm-f"><span>CPF ou CNPJ</span><input inputMode="numeric" value={f.cpfCnpj} maxLength={18} required onChange={(e) => setF({ ...f, cpfCnpj: e.target.value })} /></label>
+            <label className="adm-f"><span>Telefone (opcional)</span><input inputMode="tel" value={f.phone} maxLength={20} onChange={(e) => setF({ ...f, phone: e.target.value })} /></label>
+          </div>
+          <label className="adm-f"><span>E-mail para receber as cobranças</span><input type="email" value={f.email} maxLength={100} required onChange={(e) => setF({ ...f, email: e.target.value })} /></label>
+          <p className="adm-note">A primeira cobrança vence em 3 dias e as próximas todo mês. Esses dados são enviados ao Asaas para emitir a cobrança.</p>
+          <button className="btn btn-primary btn-md" disabled={busy}>{busy ? "Criando…" : "Assinar"}</button>
+        </form>
+      )}
+    </div>
+  );
+}

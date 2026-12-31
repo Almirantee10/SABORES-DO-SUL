@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { BarChart3, ClipboardList, FileText, KeyRound, LayoutDashboard, LayoutList, ListPlus, Lock, LogOut, Settings, Tag, Users, UtensilsCrossed } from "lucide-react";
+import { BarChart3, ClipboardList, CreditCard, FileText, KeyRound, LayoutDashboard, LayoutList, ListPlus, Lock, LogOut, Settings, Tag, Users, UtensilsCrossed } from "lucide-react";
 import { api, ApiError } from "@/lib/admin-client";
 import { useCatalog } from "@/components/Catalog";
 import { AccessTab } from "./AccessTab";
 import { PasswordInput } from "./PasswordInput";
+import { AssinaturaTab } from "./AssinaturaTab";
 import { AdicionaisTab } from "./AdicionaisTab";
 import { CatsTab } from "./CatsTab";
 import { CrmTab, type CrmView } from "./CrmTab";
@@ -95,6 +96,7 @@ const AREAS = [
   { id: "faturamento", label: "Faturamento", Icon: BarChart3 },
   { id: "relatorios", label: "Relatórios", Icon: FileText },
   { id: "configuracoes", label: "Configurações", Icon: Settings },
+  { id: "assinatura", label: "Assinatura", Icon: CreditCard },
   { id: "acesso", label: "Acesso", Icon: KeyRound },
 ] as const;type Area = (typeof AREAS)[number]["id"];
 
@@ -174,7 +176,8 @@ function Shell({ user, onSignedOut }: { user: string; onSignedOut: () => void })
       {area === "adicionais" && <AdicionaisTab onSignedOut={onSignedOut} />}
       {area === "categorias" && <CatsTab onSignedOut={onSignedOut} />}
       {area === "promocoes" && <PromoTab onSignedOut={onSignedOut} />}
-      {area === "configuracoes" && <LojaTab onSignedOut={onSignedOut} />}      {area === "acesso" && <AccessTab user={user} onChanged={() => void 0} onSignedOut={onSignedOut} />}
+      {area === "configuracoes" && <LojaTab onSignedOut={onSignedOut} />}      {area === "assinatura" && <AssinaturaTab onSignedOut={onSignedOut} />}
+      {area === "acesso" && <AccessTab user={user} onChanged={() => void 0} onSignedOut={onSignedOut} />}
     </div>
   );
 }
